@@ -1,0 +1,227 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <string.h>
+
+typedef struct s_map
+{
+	int lines, width;
+
+	char obstacle, full, empty;
+	char *map;
+
+	int sqdimension, sqx, sqy;
+}	t_map;
+
+void free_map(t_map *map)
+{
+	if (map)
+	{
+		if (map->map)
+		{
+			free(map->map);
+			map->map = NULL;
+		}
+		free(map);
+	}
+}
+
+int ft_strlen(char *str)
+{
+	int i = 0;
+	while (str[i])
+		i++;
+	return i;
+}
+
+t_map *process_map(char *filename)
+{
+	FILE *file = NULL;
+
+	if (filename)
+		file = fopen(filename, "r");
+	else
+		file = stdin;
+	
+	if (!file)
+		return NULL;
+
+	t_map *map = malloc(sizeof(t_map));
+	map->map = NULL;
+
+	if (fscanf(file, "%d %c %c %c\n", &map->lines, &map->empty, &map->obstacle, &map->full) != 4)
+	{
+		free(map);
+		if (filename);
+			fclose(file);
+		return NULL;
+	}
+
+
+	size_t len = 0;
+	char *line = NULL;
+
+	if (getline(&line, &len, file) == -1)
+	{
+		free(map);
+		if (filename)
+			fclose(file);
+		return NULL;
+	}
+
+	int linelen = ft_strlen(line);
+	if (line[linelen-1] == '\n')
+		line[linelen-1] = '\0';
+	
+	map->width = linelen-1;
+	map->map = malloc(map->width * map->height * sizeof(char));
+
+	for (int i = 0; i < map->width; i++)
+		map->map[i] = line[i];
+	
+	free(line);
+
+	for (int i = 1; i < map->lines; i++)
+	{
+		line = NULL;
+		len = 0;
+
+		if (getline(&line, &len, file) == -1)
+		{
+			free_map(map);
+			free(line);
+			if (filename)
+				fclose(file);
+			return NULL;
+		}
+
+		linelen = ft_strlen(line);
+		if (line[linelen-1] == '\n')
+			line[linelen-1] = '\0';
+
+		if (ft_strlen(line) != map->width)
+		{
+			free(line);
+			free_map(map);
+			if (filename)
+				fclose(file);
+			return NULL;
+		}
+
+		for (int j = 0; j < map->width; j++)
+			map->map[i * map->width + j] = line[j];
+
+		free(line);
+	}
+
+	if (filename)
+		fclose(file);
+	return map;
+}
+
+bool valid_map(t_map *map)
+{
+	if (!map || map->width <= 0 || map->height <= 0)
+		return false;
+
+	if (map->empty == map->obstacle || map->empty == map->full || map->obstacle == map->full)
+		return false;
+
+	for (int y = 0; y < height; y++)
+	{
+		for (int x = 0; x < width; x++)
+		{
+			char c = map->map[y * map->width + x];
+			if (c != map->obstacle && c != map->empty)
+				return false;
+		}
+	}
+	return true;
+}
+
+bool valid_sq(t_map *map, int x, int y, int dimension)
+{
+	for (int ny = 0; ny < dimension; ny++)
+	{
+		for (int nx = 0; nx < dimension; nx++)
+			if (map->map[(y+ny) * map->width + (x+nx)] == map->obstacle)
+				return false
+	}
+	return true;
+}
+
+void do_bsq(t_map *map)
+{
+	int sqheight = map->lines;
+	int sqwidth = map->width;
+	int dimension = sqheight > sqwidth ? sqwidth: sqheight;
+
+	while (dimension > 0)
+	{
+		for (int y = 0; y + dimension <= sqheight; y++)
+		{
+			for (int x = 0; x + dimension <= sqwidth; x++)
+			{
+				if (valid_sq(map, x, y, dimension))
+				{
+					map->sqdimension = dimension;
+					map->sqx = x;
+					map->sqy = y;
+					return ;
+				}
+			}
+		}
+		dimension--;
+	}
+
+	map->sqdimension = 0;
+	map->sqx = 0;
+	map->sqy = 0;
+}
+
+void print_result(t_map *map)
+{
+		for (int y = 0; y < map->lines; y++)
+		{
+			for (int x = 0; x < map->width; x++)
+			{
+				if (x >= map->sqx && x < map->sqx + map->sqdimension &&
+					y >= map->sqy && y < map->sqy + map->sqdimension)
+					fprintf(stdout, map->full);
+				else 
+					fprintf(stdout, map->map[y * map->width + x]);
+			}
+			fprintf(stdout, "\n");
+		}
+}
+
+
+
+void parse(char *filename)
+{
+	t_map *map = process_map(filename);
+	if (!map || !valid_map(map))
+	{
+		fstringf(stderr, "map error\n");
+		if (map)
+			free_map(map);
+		return ;
+	}
+
+	do_bsq(map);
+	print_result(map);
+	free_map(map);
+}
+
+
+
+int main(int argc, char **argv)
+{
+	if (argc == 1)
+		parse(NULL);
+	else
+		for (int i = 1; i < argc; i++)
+			parse(argv[i]);
+
+	return 0;
+}
